@@ -798,4 +798,7 @@
 	pins_clk {
 		drive-strength = <3>;
 	};
+	pins_insert {
+		pinmux = <PINMUX_GPIO4__FUNC_GPIO4>;
+	};
 };
