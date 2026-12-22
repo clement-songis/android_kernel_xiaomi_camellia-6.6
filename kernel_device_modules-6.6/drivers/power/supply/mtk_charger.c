@@ -483,15 +483,29 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 		}
 		info->data.camellia_temp_neg_10_thres =
 			of_property_read_u32(np, "temp_neg_10_thres", &val) >= 0 ? -(int)val : -10;
-		chr_err("camellia 6-band sw JEITA: T5 %d, -10 band %d\n",
+		info->data.enable_sw_ffc = of_property_read_bool(np, "enable_sw_ffc");
+		if (info->data.enable_sw_ffc) {
+			info->data.ffc_cv_1 = of_property_read_u32(np, "ffc_cv_1", &val) >= 0 ? val : 0;
+			info->data.ffc_cv_2 = of_property_read_u32(np, "ffc_cv_2", &val) >= 0 ? val : 0;
+			info->data.ffc_cv_3 = of_property_read_u32(np, "ffc_cv_3", &val) >= 0 ? val : 0;
+			info->data.ffc_cv_4 = of_property_read_u32(np, "ffc_cv_4", &val) >= 0 ? val : 0;
+			info->data.chg_cycle_count_level1 = of_property_read_u32(np, "chg_cycle_count_level1", &val) >= 0 ? val : 1;
+			info->data.chg_cycle_count_level2 = of_property_read_u32(np, "chg_cycle_count_level2", &val) >= 0 ? val : 100;
+			info->data.chg_cycle_count_level3 = of_property_read_u32(np, "chg_cycle_count_level3", &val) >= 0 ? val : 200;
+			info->data.chg_cycle_count_level4 = of_property_read_u32(np, "chg_cycle_count_level4", &val) >= 0 ? val : 300;
+		}
+		chr_err("camellia 6-band sw JEITA: T5 %d, -10 band %d, sw_ffc=%d\n",
 			info->data.camellia_temp_t5_thres,
-			info->data.camellia_temp_neg_10_thres);
+			info->data.camellia_temp_neg_10_thres,
+			info->data.enable_sw_ffc);
 	}
 
 	if (of_property_read_u32(np, "temp_neg_10_thres", &val) >= 0)
-		info->data.temp_neg_10_thres = val;
+		info->data.temp_neg_10_thres =
+			info->data.camellia_jeita ? -(int)val : (int)val;
 	else if (of_property_read_u32(np, "temp-neg-10-thres", &val) >= 0)
-		info->data.temp_neg_10_thres = val;
+		info->data.temp_neg_10_thres =
+			info->data.camellia_jeita ? -(int)val : (int)val;
 	else {
 		chr_err("use default TEMP_NEG_10_THRES:%d\n",
 			TEMP_NEG_10_THRES);
