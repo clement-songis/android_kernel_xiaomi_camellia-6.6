@@ -1200,6 +1200,11 @@ static int bs_psy_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
 
+		if (bm->gm1 != NULL && !bm->gm1->bat_plug_out &&
+		    bm->gm1->algo.quse_tb1 > 0) {
+			val->intval = bs_data->bat_capacity * bm->gm1->algo.quse_tb1;
+			break;
+		}
 		if (bm->gm1 != NULL)
 			if(!bm->gm1->bat_plug_out)
 				qmax += bm_update_psy_property(bm->gm1, QMAX_DESIGN);
