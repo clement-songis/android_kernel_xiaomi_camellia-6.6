@@ -1457,6 +1457,51 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 	bm->chr_type = cur_chr_type;
 }
 
+extern int mtk_charger_set_cmd_discharging(bool dis);
+extern int mtk_charger_get_cmd_discharging(void);
+
+static ssize_t charge_enabled_show(struct device *dev,
+				   struct device_attribute *attr, char *buf)
+{
+	int (*get_dis)(void) = symbol_get(mtk_charger_get_cmd_discharging);
+	int dis = -ENODEV;
+
+	if (get_dis) {
+		dis = get_dis();
+		symbol_put(mtk_charger_get_cmd_discharging);
+	}
+	if (dis < 0)
+		return sysfs_emit(buf, "1\n");
+	return sysfs_emit(buf, "%d\n", dis ? 0 : 1);
+}
+
+static ssize_t charge_enabled_store(struct device *dev,
+				    struct device_attribute *attr,
+				    const char *buf, size_t count)
+{
+	int (*set_dis)(bool);
+	bool en;
+	int ret;
+
+	ret = kstrtobool(buf, &en);
+	if (ret)
+		return ret;
+
+	set_dis = symbol_get(mtk_charger_set_cmd_discharging);
+	if (!set_dis)
+		return -ENODEV;
+
+	/* True VBUS bypass: CHG_EN=0 with FSLP=0 via cmd_discharging */
+	ret = set_dis(!en);
+	symbol_put(mtk_charger_set_cmd_discharging);
+	if (ret)
+		return ret;
+
+	return count;
+}
+
+static DEVICE_ATTR_RW(charge_enabled);
+
 void bm_battery_service_init(struct mtk_battery_manager *bm)
 {
 	struct battery_data *bs_data;
@@ -1485,6 +1530,8 @@ void bm_battery_service_init(struct mtk_battery_manager *bm)
 		bm->dev, &bm->bs_data.psd, &bm->bs_data.psy_cfg);
 	if (IS_ERR(bm->bs_data.psy))
 		pr_err("[BAT_probe] power_supply_register Battery Fail !!\n");
+	else if (device_create_file(&bm->bs_data.psy->dev, &dev_attr_charge_enabled))
+		pr_err("[BAT_probe] create charge_enabled sysfs failed\n");
 
 	bm->gm1->fixed_uisoc = 0xffff;
 	if (bm->gm_no == 2)

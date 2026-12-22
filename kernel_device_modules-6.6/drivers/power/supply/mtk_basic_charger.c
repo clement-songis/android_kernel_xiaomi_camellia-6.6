@@ -215,7 +215,7 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 			info->data.ac_charger_input_current;
 		pdata->charging_current_limit =
 			info->data.ac_charger_current;
-		if (get_vbus(info) > 7000) {
+		if (info->enable_hv_charging && get_vbus(info) > 7000) {
 			pdata->input_current_limit =
 				info->data.ac_charger_current;
 			if (info->sw_jeita.cc > 0)
@@ -258,7 +258,8 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 				pdata->input_current_limit_by_aicl =
 					info->data.max_dmivr_charger_current;
 		}
-		if (is_typec_adapter(info)) {
+		if (is_typec_adapter(info) &&
+		    !(info->enable_hv_charging && get_vbus(info) > 7000)) {
 			if (adapter_dev_get_property(info->adapter_dev[PD]
 			, TYPEC_RP_LEVEL)
 				== 3000) {

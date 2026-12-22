@@ -1182,6 +1182,91 @@ static ssize_t High_voltage_chg_enable_show(struct device *dev,
 
 static DEVICE_ATTR_RO(High_voltage_chg_enable);
 
+static ssize_t fast_charge_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct mtk_charger *pinfo = dev->driver_data;
+
+	return sysfs_emit(buf, "%d\n", pinfo->enable_hv_charging ? 1 : 0);
+}
+
+extern int mt6360_set_hvdcp_disable(bool disable);
+
+static ssize_t fast_charge_store(struct device *dev,
+				 struct device_attribute *attr,
+				 const char *buf, size_t count)
+{
+	struct mtk_charger *pinfo = dev->driver_data;
+	bool en;
+	int ret;
+
+	ret = kstrtobool(buf, &en);
+	if (ret)
+		return ret;
+
+	pinfo->enable_hv_charging = en;
+	{
+		int (*set_hvdcp_dis)(bool) = symbol_get(mt6360_set_hvdcp_disable);
+
+		if (set_hvdcp_dis) {
+			set_hvdcp_dis(!en);
+			symbol_put(mt6360_set_hvdcp_disable);
+		}
+	}
+	chr_err("%s: fast_charge = %d\n", __func__, en);
+	_wake_up_charger(pinfo);
+	return count;
+}
+
+static DEVICE_ATTR_RW(fast_charge);
+
+int mtk_charger_set_cmd_discharging(bool dis)
+{
+	struct power_supply *psy;
+	struct mtk_charger *info;
+
+	psy = power_supply_get_by_name("mtk-master-charger");
+	if (!psy)
+		return -ENODEV;
+	info = power_supply_get_drvdata(psy);
+	if (!info || !info->chg1_dev) {
+		power_supply_put(psy);
+		return -ENODEV;
+	}
+	info->cmd_discharging = dis;
+	if (dis) {
+		charger_dev_enable(info->chg1_dev, false);
+		charger_dev_do_event(info->chg1_dev, EVENT_DISCHARGE, 0);
+	} else {
+		charger_dev_enable(info->chg1_dev, true);
+		charger_dev_do_event(info->chg1_dev, EVENT_RECHARGE, 0);
+	}
+	_wake_up_charger(info);
+	power_supply_put(psy);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(mtk_charger_set_cmd_discharging);
+
+int mtk_charger_get_cmd_discharging(void)
+{
+	struct power_supply *psy;
+	struct mtk_charger *info;
+	int dis;
+
+	psy = power_supply_get_by_name("mtk-master-charger");
+	if (!psy)
+		return -ENODEV;
+	info = power_supply_get_drvdata(psy);
+	if (!info) {
+		power_supply_put(psy);
+		return -ENODEV;
+	}
+	dis = info->cmd_discharging ? 1 : 0;
+	power_supply_put(psy);
+	return dis;
+}
+EXPORT_SYMBOL_GPL(mtk_charger_get_cmd_discharging);
+
 static ssize_t Rust_detect_show(struct device *dev,
 				 struct device_attribute *attr, char *buf)
 {
@@ -3423,6 +3508,10 @@ static int mtk_charger_setup_files(struct platform_device *pdev)
 		goto _out;
 
 	ret = device_create_file(&(pdev->dev), &dev_attr_High_voltage_chg_enable);
+	if (ret)
+		goto _out;
+
+	ret = device_create_file(&(pdev->dev), &dev_attr_fast_charge);
 	if (ret)
 		goto _out;
 
