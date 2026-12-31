@@ -162,6 +162,7 @@ mtk-mml.ko
 mtk-pmic-keys.ko
 mtk-pmic-wrap.ko
 mtk-pwm.ko
+mtk-scp-vow.ko
 mtk-scpsys-mt6833.ko
 mtk-scpsys.ko
 mtk-smi-dbg.ko
@@ -169,6 +170,7 @@ mtk-smi.ko
 mtk-sp-spk-amp.ko
 mtk-spmi-pmic.ko
 mtk-uart-apdma.ko
+mtk-vow.ko
 mtk_battery_manager.ko
 mtk_battery_oc_throttling.ko
 mtk_boot_common.ko

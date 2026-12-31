@@ -251,6 +251,8 @@ musb_hdrc.ko
 musb_boost.ko
 musb_main.ko
 scp.ko
+mtk-vow.ko
+mtk-scp-vow.ko
 nanohub.ko
 nvmem-mt635x-efuse.ko
 phy-mtk-tphy.ko
