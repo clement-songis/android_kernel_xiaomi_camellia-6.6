@@ -95,7 +95,6 @@ iommu_debug.ko
 iommu_gz.ko
 iommu_secure.ko
 irq-dbg.ko
-irq_monitor.ko
 ise_lpm.ko
 isee.ko
 kfifo_buf.ko

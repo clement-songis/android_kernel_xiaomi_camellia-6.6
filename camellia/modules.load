@@ -75,7 +75,6 @@ camellia-ktd3136.ko
 mtk_panel_ext.ko
 panel-nt36672c-truly2-fhdp-dsi-vdo-90hz.ko
 device-apc-mt6765.ko
-irq_monitor.ko
 mmprofile.ko
 iommu_debug.ko
 emi.ko
