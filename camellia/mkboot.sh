@@ -3,15 +3,21 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/out"; K="$ROOT"; DM="$ROOT/kernel_device_modules-6.6"
 TC="${CLANG_BIN:?set CLANG_BIN (see build.sh)}"
+# With STAGE_DIR set, no boot image is made: Image.gz, dtb, modules and firmware
+# are left there for a ROM build. Firmware then comes from FIRMWARE_DIR.
+if [ -z "${STAGE_DIR:-}" ]; then
 MKBOOTIMG="${MKBOOTIMG:-$(command -v mkbootimg)}"
 UNPACK="${UNPACK_BOOTIMG:-$(dirname "$MKBOOTIMG")/unpack_bootimg}"
 STOCK_VENDOR="${STOCK_VENDOR:?set STOCK_VENDOR to the stock vendor image (raw ext4, e.g. lpunpack of super.img)}"
 STOCK_BOOT="${STOCK_BOOT:?set STOCK_BOOT to the stock boot.img (its ramdisk is reused unchanged)}"
 [ -x "$MKBOOTIMG" ] || { echo "mkbootimg not found: set MKBOOTIMG" >&2; exit 1; }
+else
+FIRMWARE_DIR="${FIRMWARE_DIR:?set FIRMWARE_DIR to the directory of the vendor firmware files}"
+fi
 W="$OUT/bootimg"; REL="$(cat "$OUT/kernel/include/config/kernel.release")"
 rm -rf "$W"; mkdir -p "$W"
 
-"$UNPACK" --boot_img "$STOCK_BOOT" --out "$W/stock" > /dev/null
+[ -n "${STAGE_DIR:-}" ] || "$UNPACK" --boot_img "$STOCK_BOOT" --out "$W/stock" > /dev/null
 
 DTS="$DM/arch/arm64/boot/dts"; CPP=(cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I "$DM/include" -I "$K/include" -I "$K/scripts/dtc/include-prefixes" -I "$DTS" -I "$DTS/mediatek")
 "${CPP[@]}" "$DTS/mediatek/mt6833.dts" -o "$W/mt6833.pre.dts"; dtc -q -@ -I dts -O dtb -o "$W/mt6833.dtb" "$W/mt6833.pre.dts"
@@ -69,9 +75,23 @@ mkdir -p "$W/modrd/lib/modules"; cp "$M"/*.ko "$M"/modules.{dep,alias,softdep,lo
 [ -f "$M/modules.options" ] && cp "$M/modules.options" "$W/modrd/lib/modules/" || : > "$W/modrd/lib/modules/modules.options"
 mkdir -p "$W/modrd/lib/firmware"
 for f in focaltech_ts_fw_tianma.bin; do
-	debugfs -R "dump /firmware/$f $W/modrd/lib/firmware/$f" "$STOCK_VENDOR" > /dev/null 2>&1
-	[ -s "$W/modrd/lib/firmware/$f" ] || { echo "missing /vendor/firmware/$f in $STOCK_VENDOR" >&2; exit 1; }
+	if [ -n "${FIRMWARE_DIR:-}" ]; then
+		cp "$FIRMWARE_DIR/$f" "$W/modrd/lib/firmware/$f"
+	else
+		debugfs -R "dump /firmware/$f $W/modrd/lib/firmware/$f" "$STOCK_VENDOR" > /dev/null 2>&1
+	fi
+	[ -s "$W/modrd/lib/firmware/$f" ] || { echo "missing /vendor/firmware/$f in ${FIRMWARE_DIR:-$STOCK_VENDOR}" >&2; exit 1; }
 done
+if [ -n "${STAGE_DIR:-}" ]; then
+	rm -rf "$STAGE_DIR"; mkdir -p "$STAGE_DIR/dtb"
+	cp -r "$W/modrd/lib/modules" "$W/modrd/lib/firmware" "$STAGE_DIR/"
+	# In recovery /vendor is not mounted when the Novatek panel asks for its firmware.
+	cp "$FIRMWARE_DIR"/nt36672*_ts_fw.bin "$STAGE_DIR/firmware/"
+	cp "$W/camellia66.dtb" "$STAGE_DIR/dtb/camellia.dtb"
+	gzip -9 -c "$OUT/kernel/arch/arm64/boot/Image" > "$STAGE_DIR/Image.gz"
+	echo "$REL" > "$STAGE_DIR/kernel.release"
+	exit 0
+fi
 (cd "$W/modrd" && find . | sort | cpio -o -H newc -R 0:0 2>/dev/null | gzip -9) > "$W/modules-ramdisk.cpio.gz"
 cat "$W/stock/ramdisk" "$W/modules-ramdisk.cpio.gz" > "$W/ramdisk.gz"
 gzip -9 -c "$OUT/kernel/arch/arm64/boot/Image" > "$W/Image.gz"
