@@ -1451,6 +1451,9 @@ static const struct of_device_id st21nfc_of_match[] = {
 	{
 		.compatible = "st,st21nfc",
 	},
+	{
+		.compatible = "mediatek,nfc",
+	},
 	{}
 };
 MODULE_DEVICE_TABLE(of, st21nfc_of_match);

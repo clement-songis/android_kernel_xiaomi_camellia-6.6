@@ -740,7 +740,12 @@
 };
 
 &i2c7 {
-	st21nfc@8 {
+	/*
+	 * Same name as in Xiaomi's stock dtbo: its node merges into this one and
+	 * sets compatible to "mediatek,nfc". Another name would leave two
+	 * devices at address 0x08.
+	 */
+	nfc@08 {
 		compatible = "st,st21nfc";
 		reg = <0x08>;
 		interrupt-parent = <&pio>;
